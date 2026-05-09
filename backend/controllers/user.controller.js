@@ -47,61 +47,165 @@ export const askToAssitant = async (req,res)=>{
     try{
         const{command} = req.body
         const user = await User.findById(req.userId)
+        // user.history = []
+        // await user.save()
+        // user.history.push(command)
+        // await user.save()
         const userName = user.name
         const assistantName = user.assistantName
-        const result =await geminiResponse(command,userName,assistantName)
-
-        const jsonMatch = result.match(/{[\s\S]*}/)
-        if(!jsonMatch){
-            return res.status(400).json({response:"Sorry, i cant understand"})
+        const result =await geminiResponse(command,assistantName,userName)
+            if (!result) {
+            return res.status(200).json({
+                type: 'general',
+                response: "I'm busy right now, please try again in a moment."
+            })
         }
+    let geminiResult = result
 
-        const geminiResult = JSON.parse(jsonMatch[0])
+// Step 1: if string → clean + parse
+if (typeof geminiResult === "string") {
+    geminiResult = geminiResult
+        .replace(/```json|```/g, "")
+        .trim()
+
+    try {
+        geminiResult = JSON.parse(geminiResult)
+    }
+    
+    catch (err) {
+        console.log("JSON parse failed:", geminiResult)
+        return res.status(500).json({
+            type: "general",
+            response: "AI returned invalid format"
+        })
+    }
+}
+
+// Step 2: if still invalid
+if (!geminiResult || typeof geminiResult !== "object") {
+    return res.status(200).json({
+        type: "general",
+        userInput: "unknown",
+        response: "I'm having trouble understanding that right now."
+    })
+}
         const type = geminiResult.type
+        const input = geminiResult.userInput?.toLowerCase() || ""
 
-        switch(type){
-            case 'get_date' :
-                return res.json({
-                    type,
-                    userInput:geminiResult.userInput,
-                    response:`current date is ${moment().format("YYYY-MM-DD")}`
-                })
-            case 'get_time' :
-                return res.json({
-                    type,
-                    userInput:geminiResult.userInput,
-                    response:`current time is ${moment().format("hh:mm:A")}`
-                })
-            case 'get_day' :
-                return res.json({
-                    type,
-                    userInput:geminiResult.userInput,
-                    response:`Today is ${moment().format("dddd")}`
-                })
-            case 'get_month' :
-                return res.json({
-                    type,
-                    userInput:geminiResult.userInput,
-                    response:`Current month is ${moment().format("MMMM")}`
-                })
-            case 'google_search':
-            case 'youtube_search':
-            case 'youtube_play':
-            case 'general':
-            case 'calculator_open':
-            case 'instagram_open':
-            case 'facebook_open':
-            case 'weather_show':
-                return res.json({
-                    type,
-                    userInput:geminiResult,
-                    response: geminiResult.response,
-                })
+       switch(type){
 
-            default:
-                return res.status(400).json({response: "I didn't understand that command."})
-            
+    case 'get_date': {
+
+        const response = `Current date is ${moment().format("YYYY-MM-DD")}`
+
+        user.history.push({
+            user: command,
+            ai: response
+        })
+
+        await user.save()
+
+        return res.json({
+            type,
+            userInput: geminiResult.userInput,
+            response
+        })
+    }
+
+    case 'get_time': {
+
+        const response = `Current time is ${moment().format("hh:mm:A")}`
+
+        user.history.push({
+            user: command,
+            ai: response
+        })
+
+        await user.save()
+
+        return res.json({
+            type,
+            userInput: geminiResult.userInput,
+            response
+        })
+    }
+
+    case 'get_day': {
+
+        let response = ""
+
+        if (input.includes("tomorrow")) {
+            response = `Tomorrow is ${moment().add(1, "days").format("dddd")}`
         }
+
+        else if (input.includes("yesterday")) {
+            response = `Yesterday was ${moment().subtract(1, "days").format("dddd")}`
+        }
+
+        else {
+            response = `Today is ${moment().format("dddd")}`
+        }
+
+        user.history.push({
+            user: command,
+            ai: response
+        })
+
+        await user.save()
+
+        return res.json({
+            type,
+            userInput: geminiResult.userInput,
+            response
+        })
+    }
+
+    case 'get_month': {
+
+        const response = `Current month is ${moment().format("MMMM")}`
+
+        user.history.push({
+            user: command,
+            ai: response
+        })
+
+        await user.save()
+
+        return res.json({
+            type,
+            userInput: geminiResult.userInput,
+            response
+        })
+    }
+
+    case 'google_search':
+    case 'youtube_search':
+    case 'youtube_play':
+    case 'general':
+    case 'calculator_open':
+    case 'instagram_open':
+    case 'facebook_open':
+    case 'weather_show': {
+
+        user.history.push({
+            user: command,
+            ai: geminiResult.response
+        })
+
+        await user.save()
+
+        return res.json({
+            type,
+            userInput: geminiResult.userInput,
+            response: geminiResult.response,
+        })
+    }
+
+    default:
+        return res.status(400).json({
+            response: "I didn't understand that command."
+        })
+}
     }
     catch(error){
         console.log(error)

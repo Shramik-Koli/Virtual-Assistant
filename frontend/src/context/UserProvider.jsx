@@ -21,7 +21,7 @@ function UserProvider({children}) {
 
   const getGeminiResponse = async (command)=>{
     try{
-      const result = await axios.post(`${serverUrl}/api/auth/user/asktoassistant`,{command},{withCredentials:true})
+      const result = await axios.post(`${serverUrl}/api/user/asktoassistant`,{command},{withCredentials:true})
       return result.data
     }
     catch(error){
@@ -43,6 +43,35 @@ function UserProvider({children}) {
       </userDataContext.Provider>
     </div>
   )
+}
+
+export const saveChat = async (req, res) => {
+
+  try {
+
+    const { chat } = req.body
+
+    const user = await User.findById(req.userId)
+
+    user.history.push(chat)
+
+    await user.save()
+
+    return res.status(200).json({
+      message: "Chat saved"
+    })
+
+  }
+
+  catch (error) {
+
+    console.log(error)
+
+    return res.status(500).json({
+      message: "Save chat error"
+    })
+
+  }
 }
 
 export default UserProvider

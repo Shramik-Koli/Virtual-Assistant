@@ -20,8 +20,13 @@ const userSchema = new mongoose.Schema({
     assistantImage:{
         type:String
     },
-    history:[
-        {type:String}
+    history: [
+        [
+            {
+                sender: String,
+                text: String
+            }
+        ]
     ]
 
 },{timestamps:true})

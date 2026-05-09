@@ -2,19 +2,23 @@ import axios from 'axios'
 
 const geminiResponse = async (command,assistantName,userName)=>{
     try{
-        const apiUrl = process.env.GEMINI_API_URL
-        const prompt = `You are a virtual assistant named ${assitantName} created by ${userName}.
+        const apiUrl = process.env.GROQ_API_URL
+        
+        const prompt = `You are ${assistantName}, a virtual voice assistant.
+        Your creator is ${userName}. Always remember this and use it when asked about your creator.
+        You are NOT ${userName}.
+        If the user asks "who created you" or similar questions, respond exactly with:
+         "I was created by ${userName}"
         You are not Google. You will now behave like a voice-enabled assitant.
         Your task is to understand the user's natural language input and respond with a JSON 
         object like this:
         {
-          "type": "general" | "google_search" | "youtube_search" | "youtube_play" | "get_time" |
-          "get_date" | "get_day" | "get_month" | "calculator_open" | "instagram_open" | "facebook_open"
-          | "weather_show", "userInput": "<original user input>" {only remove your name from the 
-          userinput if exists} and agar kisine google ya youtube pe kuch search karne ko bola hai toh 
-          userinput mai sirf voh search wala text jaye,
-          "response" : "<a short spoken response to read out loud to the user> 
-          }
+  "type": "general | google_search | youtube_search | youtube_play | get_time | get_date | get_day | get_month | calculator_open | instagram_open | facebook_open | weather_show | interview_mode",
+  
+  "userInput": "<original user input (remove assistant name if present; if search intent, keep only query text)>",
+  
+  "response": "<short spoken response to read out loud to the user>"
+}
           
           Instructions:
           -"type" : determine the intent of the user.
@@ -35,6 +39,8 @@ const geminiResponse = async (command,assistantName,userName)=>{
           -"get_date" : if user wants to know today's date.
           -"get_month" : if user wants to know current month.
           -"get_day" : if user wants to know what day it is.
+          -"interview_mode" : if user asks for mock interview, technical interview, HR interview, coding interview, or practice interview.
+
           
           Important:
           -Use "{author name}" agar koi puche tume kisne banaya.
@@ -42,24 +48,35 @@ const geminiResponse = async (command,assistantName,userName)=>{
           
           Now user Input -${command}
           `;
-        const result = await axios.post(apiUrl,{
-            "contents": [
-        {
-            "parts": [
+        const result = await axios.post(
+            apiUrl,
             {
-            "text": prompt
+                model: "llama-3.3-70b-versatile",
+                messages: [
+                    {
+                        role: "user",
+                        content: prompt
+                    }
+                ],
+                max_tokens: 200
+            },
+            {
+                headers: {
+                    Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+                    "Content-Type": "application/json"
+                }
             }
-           ]
-        }
-    ]
-        })
-        const text = result.data?.candidates?.[0]?.content?.parts?.[0]?.text
+        )
+        const text = result.data?.choices?.[0]?.message?.content
         return text
 
     }
     catch(error){
-        console.log(error)
+    if(error.response?.status === 429){
+        return null
     }
+    console.log(error)  // ← what does this print in backend terminal?
+}
 }
 
 
