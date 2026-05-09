@@ -10,7 +10,7 @@ dotenv.config()
 
 const app = express()
 app.use(cors({
-    origin:"http://localhost:5173",
+    origin:"https://virtual-assistant-frontend-s7mj.onrender.com",
     credentials:true
 }))
 //listen server
